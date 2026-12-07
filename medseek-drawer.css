@@ -1,0 +1,624 @@
+/* MedSeek V1.1 页内侧边窗与伴读交互样式 */
+:root {
+  --ms-pink: #d80e67;
+  --ms-pink-dark: #851343;
+  --ms-pink-soft: #fdf2f7;
+  --ms-pink-tint: #f9e4ec;
+  --ms-ink: #24222b;
+  --ms-muted: #76727f;
+  --ms-border: #eeeaf0;
+  --ms-bg: #ffffff;
+  --ms-surface: #f7f6fa;
+}
+
+/* 正在对照阅读的原文段落高亮 */
+.ms-active-para {
+  background: var(--ms-pink-soft);
+  border-left: 3px solid var(--ms-pink);
+  padding: 6px 10px !important;
+  margin-left: -13px !important;
+  border-radius: 0 8px 8px 0;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+/* 文中可点击高门槛术语 */
+.ms-term {
+  border-bottom: 1.5px dotted var(--ms-pink);
+  color: inherit;
+  cursor: pointer;
+  padding: 0 1px;
+  border-radius: 3px;
+  transition: background-color 0.18s ease;
+}
+.ms-term:hover,
+.ms-term:focus-visible {
+  background: var(--ms-pink-tint);
+  outline: none;
+}
+
+/* 划词即查浮标 */
+.ms-selection-tip {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -100%);
+  background: #24222b;
+  color: #fff;
+  border: 0;
+  border-radius: 20px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 6px 20px rgba(24, 16, 30, 0.26);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ms-selection-tip.hidden {
+  display: none;
+}
+.ms-selection-tip span {
+  color: #ff69ad;
+}
+
+/* 让原有置顶/反馈按钮整体上移，给下方的 MedSeek 侧窗悬浮球留出等距空间 */
+.tools {
+  bottom: calc(125px + env(safe-area-inset-bottom)) !important;
+}
+
+/* 独立贴边悬浮球与段落微提示（位于反馈按钮正下方，保持 9px 等距） */
+.ms-fab-wrap {
+  position: fixed;
+  z-index: 25;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  right: max(12px, calc((100vw - 540px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.ms-fab-wrap > * {
+  pointer-events: auto;
+}
+
+.ms-bubble {
+  display: flex;
+  align-items: center;
+  max-width: min(72vw, 300px);
+  background: var(--ms-pink-tint);
+  color: var(--ms-pink-dark);
+  border: 1px solid #f2c7d9;
+  border-radius: 22px;
+  box-shadow: 0 6px 20px rgba(133, 19, 67, 0.16);
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.22s ease, transform 0.24s ease, max-width 0.28s ease;
+}
+.ms-bubble.collapsed {
+  opacity: 0;
+  transform: translateX(12px);
+  max-width: 0;
+  border-width: 0;
+  pointer-events: none;
+}
+.ms-bubble-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 9px 4px 9px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ms-bubble-close {
+  border: 0;
+  background: transparent;
+  color: var(--ms-pink-dark);
+  padding: 8px 11px 8px 6px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.ms-fab {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: linear-gradient(135deg, #e01570, #a70d54);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(216, 14, 103, 0.34);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  position: relative;
+  transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+.ms-fab:hover {
+  transform: scale(1.05);
+}
+.ms-fab.quiet {
+  opacity: 0.78;
+}
+.ms-fab.quiet:hover {
+  opacity: 1;
+}
+.ms-fab-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe066;
+  border: 1.5px solid #b50f59;
+}
+
+/* 抽屉蒙层（移动端半屏时上半屏仍可看原文） */
+.ms-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(20, 18, 26, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.ms-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 移动端半屏抽屉容器 */
+.ms-drawer {
+  position: fixed;
+  z-index: 35;
+  left: 50%;
+  bottom: 0;
+  width: min(100%, 560px);
+  height: 58vh;
+  max-height: 92vh;
+  transform: translate(-50%, 104%);
+  background: var(--ms-bg);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 36px rgba(20, 16, 30, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.24, 1), height 0.25s ease;
+}
+.ms-drawer.open {
+  transform: translate(-50%, 0);
+}
+.ms-drawer.expanded {
+  height: 88vh;
+}
+
+/* 顶部拖拽把手 */
+.ms-handle-bar {
+  padding: 8px 0 4px;
+  display: flex;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+.ms-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 4px;
+  background: #dcd7e0;
+}
+
+/* 抽屉头部：标题 + 三档视角切换 + 操作按钮 */
+.ms-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 14px 10px;
+  border-bottom: 1px solid var(--ms-border);
+  flex: none;
+}
+.ms-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ms-brand-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ms-pink);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex: none;
+}
+.ms-brand-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ms-ink);
+  white-space: nowrap;
+}
+.ms-engine-badge {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--ms-surface);
+  color: var(--ms-muted);
+  white-space: nowrap;
+}
+.ms-engine-badge.live {
+  background: #eaf7ef;
+  color: #1c7c45;
+}
+
+.ms-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.ms-icon-btn {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ms-surface);
+  color: #555060;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  cursor: pointer;
+}
+.ms-icon-btn:hover {
+  background: #ece8f1;
+}
+
+/* 双 Tab + 角色深度条 */
+.ms-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #fcfbfd;
+  border-bottom: 1px solid var(--ms-border);
+  flex: none;
+  flex-wrap: wrap;
+}
+.ms-tabs {
+  display: inline-flex;
+  background: #f0ecf3;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.ms-tab {
+  border: 0;
+  background: transparent;
+  color: #5e5968;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.18s, color 0.18s;
+}
+.ms-tab.active {
+  background: #fff;
+  color: var(--ms-pink-dark);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.ms-roles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ms-role-btn {
+  border: 1px solid #e4dde8;
+  background: #fff;
+  color: #5f5a69;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.16s;
+}
+.ms-role-btn.active {
+  background: var(--ms-pink-tint);
+  border-color: #e99cbc;
+  color: var(--ms-pink-dark);
+}
+
+/* 当前锚定段落条 */
+.ms-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--ms-pink-soft);
+  border-bottom: 1px solid #f4dce7;
+  font-size: 12px;
+  color: var(--ms-pink-dark);
+  flex: none;
+}
+.ms-context-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ms-context-locate {
+  border: 0;
+  background: #fff;
+  color: var(--ms-pink-dark);
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+
+/* 滚动对话与卡片区 */
+.ms-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-behavior: smooth;
+}
+
+.ms-msg-user {
+  align-self: flex-end;
+  max-width: 86%;
+  background: var(--ms-pink-tint);
+  color: #362d34;
+  border-radius: 15px 15px 3px 15px;
+  padding: 9px 13px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.ms-msg-ai {
+  background: #fff;
+  border: 1px solid var(--ms-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--ms-ink);
+  box-shadow: 0 2px 10px rgba(24, 18, 32, 0.03);
+}
+.ms-msg-ai h3,
+.ms-msg-ai h4 {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  color: #2c2734;
+}
+.ms-msg-ai h3:first-child,
+.ms-msg-ai h4:first-child {
+  margin-top: 0;
+}
+.ms-msg-ai p {
+  margin: 0 0 8px;
+}
+.ms-msg-ai p:last-child {
+  margin-bottom: 0;
+}
+.ms-msg-ai ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+.ms-msg-ai li {
+  margin: 3px 0;
+}
+.ms-msg-ai strong {
+  color: #1f1b26;
+}
+.ms-msg-ai code {
+  background: var(--ms-surface);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+.ms-msg-ai table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+.ms-msg-ai th,
+.ms-msg-ai td {
+  border: 1px solid #e7e2eb;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.ms-msg-ai th {
+  background: #f8f5fa;
+  font-weight: 650;
+}
+
+/* 来源分层徽章：原文依据 vs 背景补充 */
+.ms-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.ms-tag-origin {
+  background: #eef2f7;
+  color: #364e68;
+}
+.ms-tag-bg {
+  background: #fde8f1;
+  color: #a61453;
+}
+
+.ms-disclaimer {
+  font-size: 11.5px;
+  color: #938e9b;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #ece7ef;
+}
+
+/* 零打字推荐追问胶囊 */
+.ms-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+.ms-chip {
+  border: 1px solid #ebbfd2;
+  background: #fff8fb;
+  color: var(--ms-pink-dark);
+  border-radius: 16px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s, transform 0.12s;
+}
+.ms-chip:hover {
+  background: var(--ms-pink-tint);
+}
+.ms-chip:active {
+  transform: scale(0.98);
+}
+
+/* 底部输入区 */
+.ms-composer {
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ms-border);
+  background: #fff;
+  flex: none;
+}
+.ms-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ms-surface);
+  border: 1px solid #e9e4ee;
+  border-radius: 16px;
+  padding: 6px 6px 6px 13px;
+}
+.ms-form:focus-within {
+  border-color: #e48ab2;
+  background: #fff;
+}
+.ms-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ms-ink);
+}
+.ms-send {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ms-pink);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.ms-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ms-send svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+/* 加载动画 */
+.ms-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ms-muted);
+  font-size: 13px;
+}
+.ms-dots::after {
+  content: '...';
+  animation: msPulse 1.2s infinite;
+}
+@keyframes msPulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* PC 宽屏：自动升级为右侧常驻侧边窗（不遮挡正文） */
+@media (min-width: 980px) {
+  .ms-backdrop {
+    background: transparent;
+    pointer-events: none !important;
+  }
+  .ms-drawer {
+    left: auto;
+    right: 20px;
+    top: 20px;
+    bottom: 20px;
+    width: 400px;
+    height: auto !important;
+    max-height: none;
+    border-radius: 18px;
+    transform: translateX(440px);
+    box-shadow: 0 12px 40px rgba(24, 18, 36, 0.14);
+    border: 1px solid #ece6ef;
+  }
+  .ms-drawer.open {
+    transform: translateX(0);
+  }
+  .ms-handle-bar,
+  .ms-expand-btn {
+    display: none;
+  }
+  body.ms-drawer-open .phone {
+    transform: translateX(-180px);
+    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .phone {
+    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-drawer,
+  .ms-bubble,
+  .ms-backdrop,
+  .phone {
+    transition: none !important;
+  }
+}
